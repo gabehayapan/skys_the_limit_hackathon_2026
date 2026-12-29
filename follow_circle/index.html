@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Follow the Moving Circle</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <span>TIME <b id="time">60</b></span>
+      <span>SCORE <b id="score">0</b></span>
+      <span>COMBO <b id="combo">0</b></span>
+    </header>
+    <div id="arena">
+      <canvas id="canvas" width="960" height="600"></canvas>
+      <section id="title-screen" class="overlay">
+        <h1>Follow the Moving Circle</h1>
+        <p>Hold left-click on the circle. Let go to keep your combo.</p>
+        <button id="start-button">START</button>
+      </section>
+      <section id="result-screen" class="overlay" hidden>
+        <h1>Time's up!</h1>
+        <p class="final">SCORE <b id="final-score"></b></p>
+        <p>Max combo <b id="final-combo"></b></p>
+        <h2>Top 5</h2>
+        <ol id="leaderboard"></ol>
+        <button id="next-button">NEXT PLAYER</button>
+      </section>
+    </div>
+  </main>
+  <script src="logic.js"></script>
+  <script src="input.js"></script>
+  <script src="renderer.js"></script>
+  <script src="score_store.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
