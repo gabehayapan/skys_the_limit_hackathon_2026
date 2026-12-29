@@ -21,6 +21,13 @@
       context.clearRect(0, 0, config.width, config.height);
       if (!game) return;
 
+      if (game.circleVisible === false) {
+        if (game.warpState && game.warpState.destination) {
+          drawCircle(game.warpState.destination, "rgba(56, 189, 248, 0.16)", "#38bdf8", [6, 8]);
+        }
+        return;
+      }
+
       if (game.targets) {
         for (const target of game.targets) {
           context.beginPath();

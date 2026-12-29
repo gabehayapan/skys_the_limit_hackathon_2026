@@ -4,14 +4,16 @@
     width: 960,
     height: 600,
     radius: 42,
-    duration: 60, // seconds
+    duration: 70, // seconds
     startSpeed: 140, // pixels per second
     endSpeed: 340,
     minStep: 180, // shortest distance between two waypoints
     windingMinStep: 120,
     windingMaxStep: 210,
+    stageTwoStart: 30,
     stageThreeStart: 40,
     stageFourStart: 50,
+    stageFiveStart: 60,
     stageThreeMinTurn: 2,
     stageThreeMaxTurn: 2.8,
     stageThreeMinStep: 130,
@@ -21,6 +23,8 @@
     smallTargetMultiplier: 2,
     stageFourMergeStart: 7,
     stageFourMergeDuration: 3,
+    stageFiveWarpInterval: 2,
+    stageFiveHiddenDuration: 0.25,
     comboInterval: 0.25, // seconds on target per combo
     basePoints: 10,
   };
@@ -36,6 +40,15 @@
       if (Math.hypot(point.x - from.x, point.y - from.y) >= CONFIG.minStep) break;
     }
     return point;
+  }
+
+  function warpPoint(from, rng) {
+    const point = randomPoint(from, rng);
+    if (Math.hypot(point.x - from.x, point.y - from.y) >= CONFIG.minStep) return point;
+    return {
+      x: from.x <= CONFIG.width / 2 ? CONFIG.width - CONFIG.radius : CONFIG.radius,
+      y: from.y <= CONFIG.height / 2 ? CONFIG.height - CONFIG.radius : CONFIG.radius,
+    };
   }
 
   function windingPoint(from, direction, rng) {
@@ -102,6 +115,8 @@
       targets: null,
       mergeState: null,
       stage: 1,
+      circleVisible: true,
+      warpState: null,
       elapsed: 0,
       score: 0,
       combo: 0,
@@ -113,6 +128,7 @@
   }
 
   function targetAtPointer(game, pointer) {
+    if (game.circleVisible === false) return null;
     const targets = game.targets || [{ ...game.circle, radius: CONFIG.radius, scoreMultiplier: 1 }];
     return [...targets]
       .sort((a, b) => a.radius - b.radius)
@@ -174,6 +190,19 @@
       game.circle = large;
       game.next = large.next;
       game.mergeState = null;
+    } else if (stage === 5) {
+      const [large, small] = game.targets;
+      game.circle = {
+        x: (large.x + small.x) / 2,
+        y: (large.y + small.y) / 2,
+      };
+      game.targets = null;
+      game.next = randomPoint(game.circle, game.rng);
+      game.circleVisible = true;
+      game.warpState = {
+        phase: "visible",
+        remaining: CONFIG.stageFiveWarpInterval - CONFIG.stageFiveHiddenDuration,
+      };
     }
   }
 
@@ -230,24 +259,53 @@
     });
   }
 
+  function moveWarpStage(game, dt) {
+    let remaining = dt;
+    while (remaining > 0) {
+      const state = game.warpState;
+      const step = Math.min(remaining, state.remaining);
+      if (state.phase === "visible") moveCircle(game, step);
+      state.remaining -= step;
+      remaining -= step;
+
+      if (state.remaining <= 1e-9) {
+        if (state.phase === "visible") {
+          state.phase = "hidden";
+          state.remaining = CONFIG.stageFiveHiddenDuration;
+          state.destination = warpPoint(game.circle, game.rng);
+          game.circleVisible = false;
+        } else {
+          game.circle = state.destination;
+          game.next = randomPoint(game.circle, game.rng);
+          state.phase = "visible";
+          state.remaining = CONFIG.stageFiveWarpInterval - CONFIG.stageFiveHiddenDuration;
+          state.destination = null;
+          game.circleVisible = true;
+        }
+      }
+    }
+  }
+
   // pointer is { x, y, holding } in game coordinates.
   function update(game, dt, pointer) {
     if (game.finished) return;
     dt = Math.max(0, Math.min(dt, CONFIG.duration - game.elapsed));
     let remaining = dt;
     while (remaining > 0) {
-      const nextStart = game.stage === 1 ? CONFIG.duration / 2
+      const nextStart = game.stage === 1 ? CONFIG.stageTwoStart
         : game.stage === 2 ? CONFIG.stageThreeStart
           : game.stage === 3 ? CONFIG.stageFourStart
-            : CONFIG.duration;
+            : game.stage === 4 ? CONFIG.stageFiveStart
+              : CONFIG.duration;
       const step = Math.min(remaining, Math.max(0, nextStart - game.elapsed));
       if (step > 0) {
         game.elapsed += step;
         if (game.stage === 4) moveBranchTargets(game, step);
+        else if (game.stage === 5) moveWarpStage(game, step);
         else moveCircle(game, step);
         remaining -= step;
       }
-      if (game.stage < 4 && game.elapsed >= nextStart - 1e-9) {
+      if (game.stage < 5 && game.elapsed >= nextStart - 1e-9) {
         startStage(game, game.stage + 1);
       } else {
         break;
